@@ -1,0 +1,40 @@
+name: seed-kernel
+
+# firmware-only.yml wants a `raphael-kernel`/`xnu-kernel` artifact from a run in
+# *this* repository before it will pack a boot image. Building the Heartwood
+# kernel for that purpose costs 20-40 macOS minutes; we only need a placeholder
+# that is in fact the kernel we want to boot, so this fetches the published
+# iOS 26 (XNU 12377) build and uploads it under the expected artifact name.
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_url:
+        description: kernel.development.sweet to seed
+        default: https://github.com/2924000690-bit/raphael-ios26-kernel/releases/download/kernel-49088872608/kernel.development.sweet
+      kernel_sha256:
+        description: expected sha256 of that file
+        default: cf70b9a0e7890c8be1a740d952b64d454bf6a998f2f426e5cb6ca95100caf7fd
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: fetch
+        run: |
+          set -e
+          curl -sSL --retry 5 --retry-all-errors "${{ inputs.kernel_url }}" -o kernel.development.sweet
+          ls -l kernel.development.sweet
+          echo "${{ inputs.kernel_sha256 }}  kernel.development.sweet" | sha256sum -c -
+          cp kernel.development.sweet kernel.macho
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xnu-kernel
+          path: |
+            kernel.development.sweet
+            kernel.macho
+          retention-days: 30
